@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { BarChart3, ChevronDown, Megaphone, ScanLine, Tags, Undo2, Wallet } from 'lucide-react'
 import { A, Field, Flyer, cls, inp } from './ui'
-import { FEE, agg, code, evt, fdate, money, num, rrs, set, useStore, ven } from './data'
+import { ApiError, rpc } from './api'
+import { FEE, agg, evt, fdate, money, num, rrs, useStore, ven } from './data'
 
 const mailOk = (s: string) => /^\S+@\S+\.\S+$/.test(s)
 const KINDS = ['Boliche', 'Sala o teatro', 'Bar', 'Productora', 'Otro'], SIZES = ['Hasta 200 personas por fecha', 'De 200 a 500 por fecha', 'De 500 a 1.500 por fecha', 'Más de 1.500 por fecha']
+const KEY: Record<string, string> = { Boliche: 'boliche', 'Sala o teatro': 'sala', Bar: 'bar', Productora: 'productora', Otro: 'otro' }
 const GET: [ReactNode, string, string][] = [
   [<Tags size={22} />, 'Tandas y descuentos', 'Cada tanda sale sola cuando se agota la anterior, y creás códigos con tope de usos.'],
   [<Megaphone size={22} />, 'RRPP con link propio', 'Ves cuánto vendió cada uno y la comisión que le corresponde.'],
@@ -25,14 +27,18 @@ function Peek() {
 
 const F0 = { n: '', c: '', who: '', ph: '', m: '', ig: '', note: '' }
 export function Work() {
-  const s = useStore(), [f, setF] = useState(F0), [kind, setKind] = useState(KINDS[0]), [size, setSize] = useState(SIZES[0]), [err, setErr] = useState<Record<string, string>>({}), [ok, setOk] = useState(''), [p, setP] = useState(20000)
+  useStore(); const [f, setF] = useState(F0), [kind, setKind] = useState(KINDS[0]), [size, setSize] = useState(SIZES[0]), [err, setErr] = useState<Record<string, string>>({}), [ok, setOk] = useState(''), [busy, setBusy] = useState(false), [fail, setFail] = useState(''), [p, setP] = useState(20000)
   const b = (k: keyof typeof F0) => ({ id: 'j-' + k, value: f[k], err: err[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }) })
   const toForm = () => { document.getElementById('sumate')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); document.getElementById('j-n')?.focus({ preventScroll: true }) }
-  const sub = () => {
+  const sub = async () => {
+    if (busy) return
     const x: Record<string, string> = {}, t = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as typeof F0
     if (t.n.length < 2) x.n = 'Escribí el nombre.'; if (t.c.length < 2) x.c = 'Escribí la ciudad.'; if (t.who.length < 2) x.who = 'Escribí tu nombre.'; if (t.ph.replace(/\D/g, '').length < 8) x.ph = 'Escribí el número con código de área.'; if (!mailOk(t.m)) x.m = 'Escribí un mail completo, como hola@lugar.com.'
     setErr(x); const k = Object.keys(x)[0]; if (k) { document.getElementById('j-' + k)?.focus(); return }
-    set({ venues: [...s.venues, { id: 'v' + code(6).toLowerCase(), ...t, b: '', k: kind, size }] }); setOk(t.n)
+    setBusy(true); setFail('')
+    try { await rpc('send_lead', { p: { name: t.n, kind: KEY[kind], city: t.c, contact_name: t.who, phone: t.ph, email: t.m, instagram: t.ig, size, note: t.note } }); setOk(t.n) }
+    catch (e) { setFail(e instanceof ApiError ? e.message : 'No pudimos enviarlo. Revisá tu conexión y probá de nuevo. No perdiste lo que escribiste.') }
+    finally { setBusy(false) }
   }
   const h2 = 'text-[clamp(26px,4vw,44px)]'
   return <>
@@ -41,12 +47,12 @@ export function Work() {
     <section className="mt-6 border-y border-line bg-panel"><div className="wrap grid gap-12 py-14 md:grid-cols-2 md:py-20 lg:gap-20"><div><h2 className={h2}>Cómo empezás</h2><ol className="mt-8 grid gap-6">{HOW.map(([t, d], i) => <li key={t} className="flex gap-4"><span className="grid size-9 flex-none place-items-center rounded-full border border-neutral-600 font-semibold">{i + 1}</span><div><h3 className="text-lg font-semibold">{t}</h3><p className="text-mute">{d}</p></div></li>)}</ol></div>
       <div><h2 className={h2}>Cuánto cobrás</h2><p className="mt-4 text-neutral-300">El precio que ponés es el que recibís. El cargo se suma aparte y lo paga el público.</p><label htmlFor="sim" className="mt-8 flex items-baseline justify-between font-medium"><span>Si tu entrada vale</span><b className="text-xl">{money(p)}</b></label><input id="sim" type="range" min={2000} max={60000} step={1000} value={p} onChange={e => setP(+e.target.value)} className="my-3 h-11 w-full accent-white" /><dl className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-white p-4 text-black"><dt className="text-[15px] text-neutral-600">Vos cobrás</dt><dd className="text-2xl font-semibold">{money(p)}</dd></div><div className="rounded-xl bg-raise p-4"><dt className="text-[15px] text-mute">El público paga</dt><dd className="text-2xl font-semibold">{money(p * (1 + FEE / 100))}</dd></div></dl></div></div></section>
     <section id="sumate" className="wrap grid scroll-mt-20 gap-10 py-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] md:py-20 lg:gap-20"><div><h2 className={h2}>Contanos de tu lugar</h2><p className="mt-4 max-w-[40ch] text-neutral-300">Con esto ya podemos escribirte. Los datos de cobro te los pedimos después, cuando arreglemos.</p></div>
-      {ok ? <div className="h-fit rounded-2xl border border-line bg-panel p-6" role="status"><h3 className="disp text-2xl">Recibimos tu pedido</h3><p className="my-4 text-neutral-300">{ok} quedó en la lista. En esta prueba lo aprobás vos mismo desde la administración.</p><A to="administracion" className={cls()}>Ir a aprobarlo</A></div> : <form noValidate className="grid gap-4" onSubmit={e => { e.preventDefault(); sub() }}>
+      {ok ? <div className="h-fit rounded-2xl border border-line bg-panel p-6" role="status"><h3 className="disp text-2xl">Recibimos tu pedido</h3><p className="my-4 text-neutral-300">Gracias por sumar a {ok}. Te vamos a escribir por WhatsApp o por mail para contarte cómo sigue.</p><A to="explorar" className={cls()}>Ver la cartelera</A></div> : <form noValidate className="grid gap-4" onSubmit={e => { e.preventDefault(); sub() }}>
         <fieldset><legend className="mb-2 font-medium">¿Qué tenés?</legend><div className="flex flex-wrap gap-2">{KINDS.map(k => <label key={k} className={`flex h-11 items-center rounded-full border px-4 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white ${k === kind ? 'border-white bg-white font-semibold text-black' : 'border-neutral-600 hover:border-white'}`}><input type="radio" name="kind" className="sr-only" checked={k === kind} onChange={() => setKind(k)} />{k}</label>)}</div></fieldset>
-        <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2"><Field label={kind === 'Productora' ? 'Nombre de la productora' : 'Nombre del lugar'} autoComplete="organization" {...b('n')} /><Field label="Ciudad" autoComplete="address-level2" {...b('c')} /><Field label="Tu nombre" autoComplete="name" {...b('who')} /><Field label="WhatsApp" type="tel" autoComplete="tel" placeholder="11 5555 5555" {...b('ph')} /><Field label="Mail" type="email" autoComplete="email" {...b('m')} /><Field label="Instagram (opcional)" placeholder="@tulugar" {...b('ig')} /></div>
+        <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2"><Field label={kind === 'Productora' ? 'Nombre de la productora' : 'Nombre del lugar'} autoComplete="organization" maxLength={80} {...b('n')} /><Field label="Ciudad" autoComplete="address-level2" maxLength={80} {...b('c')} /><Field label="Tu nombre" autoComplete="name" maxLength={120} {...b('who')} /><Field label="WhatsApp" type="tel" autoComplete="tel" placeholder="11 5555 5555" maxLength={40} {...b('ph')} /><Field label="Mail" type="email" autoComplete="email" maxLength={160} {...b('m')} /><Field label="Instagram (opcional)" placeholder="@tulugar" maxLength={80} {...b('ig')} /></div>
         <div><label htmlFor="j-size" className="mb-1.5 block font-medium">¿Cuánta gente va?</label><select id="j-size" className={inp + ' pr-9'} value={size} onChange={e => setSize(e.target.value)}>{SIZES.map(x => <option key={x}>{x}</option>)}</select></div>
         <div><label htmlFor="j-note" className="mb-1.5 block font-medium">¿Algo más? (opcional)</label><textarea id="j-note" rows={3} maxLength={400} placeholder="Tu próxima fecha, con quién vendés hoy" className={inp + ' h-auto py-3'} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></div>
-        <button className={cls('main', 'lg', 'sm:justify-self-start')}>Enviar pedido</button><p className="text-[15px] text-mute">Versión de prueba: el pedido queda guardado solo en este navegador y todavía no le llega a nadie.</p></form>}</section>
+        {fail && <p role="alert" className="rounded-xl border border-hot px-4 py-3">{fail}</p>}<button disabled={busy} className={cls('main', 'lg', 'sm:justify-self-start')}>{busy ? 'Enviando' : 'Enviar pedido'}</button><p className="text-[15px] text-mute">Usamos estos datos solo para contactarte por tu pedido.</p></form>}</section>
     <section className="wrap grid gap-8 pb-16 md:grid-cols-[1fr_1.4fr] md:pb-24"><h2 className={h2}>Preguntas de los lugares</h2><div className="divide-y divide-line border-y border-line">{FAQ.map(([q, a]) => <details key={q} className="group"><summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">{q}<ChevronDown className="flex-none transition group-open:rotate-180" size={20} /></summary><p className="max-w-[60ch] pb-5 text-neutral-300">{a}</p></details>)}</div></section>
   </>
 }

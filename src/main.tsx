@@ -8,7 +8,7 @@ import { Explore, Home, VenuePage, filterBy, searchFor } from './public'
 import { Work } from './work'
 import { Checkout, EventPage, Regret, Tickets } from './buy'
 import { Manage, Money, Promoters } from './manage'
-import { evt, findRr, temp } from './data'
+import { evt, findRr, loadLive, temp } from './data'
 import { Admin, Create, Door, Panel } from './panel'
 
 const V: Record<string, () => ReactNode> = { inicio: Home, explorar: () => <Explore />, guardados: () => <Explore saved />, compra: Checkout, 'mis-entradas': Tickets, arrepentimiento: Regret, 'trabaja-con-previa': Work, recintos: Work, panel: Panel, 'nuevo-evento': Create, puerta: Door, rrpp: Promoters, cobros: Money, administracion: Admin }
@@ -31,4 +31,5 @@ function App() {
     {!ev && r !== 'compra' && pro === 'c' && <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-black/95 backdrop-blur md:hidden">{tabs.map(([h, t, ic]) => { const on = h === r; return <A key={h} to={h} onClick={() => { if (h === 'explorar') filterBy({}) }} aria-current={on ? 'page' : undefined} className={`grid h-16 place-content-center justify-items-center gap-1 text-[13px] ${on ? 'text-white' : 'text-neutral-400'}`}>{ic}{t}</A> })}</nav>}
     <Toaster /></div></MotionConfig>
 }
+loadLive()
 createRoot(document.getElementById('root')!).render(<App />)

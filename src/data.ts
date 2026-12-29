@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { rpc, type LiveEvent } from './api'
 export type Tk = { n: string; p: number; cap: number; sold: number; o?: string; after?: boolean }
-export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[] }
+export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[]; live?: boolean }
 export type Venue = { id: string; n: string; b: string; c: string; m?: string; ok?: boolean; k?: string; who?: string; ph?: string; ig?: string; size?: string; note?: string }
 export type Item = { i: number; n: string; p: number; f: number; code: string; to?: { n: string; m: string }; rs?: number; gone?: boolean; r?: boolean }
 export type Order = { id: string; ts: number; ev: Ev; vn: string; vc: string; items: Item[]; buyer: { n: string; m: string; d: string }; off?: boolean; guest?: boolean; rr?: string; promo?: string; moved?: boolean }
@@ -49,7 +50,8 @@ const EVS: Ev[] = [
 
 const load = <T,>(s: 'localStorage' | 'sessionStorage', k: string, d: T): T => { try { return { ...d, ...JSON.parse(window[s].getItem(k) || '{}') } } catch { return d } }
 const put = (s: 'localStorage' | 'sessionStorage', k: string, v: unknown) => { try { window[s].setItem(k, JSON.stringify(v)); return true } catch { return false } }
-const fresh = (): State => ({ extra: [], venues: [], fee: {}, orders: [], used: {}, paused: {}, own: 'violeta', edit: {}, dead: {}, voided: {}, promos: [], rrs: [], wait: [], fav: [], rsSold: [], hold: {} })
+const PEND: Venue = { id: 'vejemplo', n: 'Club Norte', b: '', c: 'Salta', k: 'Boliche', who: 'Ana (ejemplo)', ph: '387 555 5555', m: 'hola@ejemplo.com', size: 'De 200 a 500 por fecha', note: 'Hacemos dos fechas por mes.' }
+const fresh = (): State => ({ extra: [], venues: [PEND], fee: {}, orders: [], used: {}, paused: {}, own: 'violeta', edit: {}, dead: {}, voided: {}, promos: [], rrs: [], wait: [], fav: [], rsSold: [], hold: {} })
 let S: State = load('localStorage', 'previa2', fresh()), T: Temp = load('sessionStorage', 'previa2t', { cart: null, ref: '', buyer: { n: '', m: '', d: '' }, draft: null })
 let ver = 0; const subs = new Set<() => void>(), ping = () => { ver++; subs.forEach(f => f()) }
 export const useStore = () => { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => ver); return { ...S, ...T } }
@@ -59,13 +61,21 @@ export const get = () => ({ ...S, ...T })
 export const reset = () => { temp({ cart: null, draft: null, ref: '' }); set(fresh()) }
 
 export const venues = () => [...VEN, ...S.venues.filter(v => v.ok)]
-export const ven = (id: string) => venues().find(v => v.id === id) || VEN[0]
-export const events = () => [...S.extra, ...EVS].map(e => S.edit[e.id] ? { ...e, ...S.edit[e.id] } : e).sort((a, b) => at(a) - at(b))
+/* eventos reales, de la base. Se suman a los de ejemplo */
+let LV: Venue[] = [], LE: Ev[] = [], LF: Record<string, number> = {}
+export let liveReady = false
+const ART = (s: string) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(s)).map(x => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` } }
+const fromLive = (e: LiveEvent): Ev => ({ id: e.id, t: e.title, cat: e.category, v: e.venue.id, ...ART(e.starts_at), end: ART(e.ends_at).h, age: e.min_age, desc: e.description, line: e.lineup, img: e.flyer_url?.startsWith('https://') ? e.flyer_url : undefined, bg: parseInt(e.id.slice(0, 2), 16) % 6, live: true,
+  tk: e.tickets.map(t => { const l = t.state === 'agotada' ? 0 : t.few_left ?? 1000; return { n: t.name, p: t.price / 100, cap: 1000, sold: 1000 - l, o: t.note || undefined, after: t.state === 'proxima' || undefined } }) })
+export const loadLive = () => rpc<LiveEvent[]>('catalog').then(l => { LE = l.filter(e => !e.paused && e.tickets.length).map(fromLive); LV = [...new Map(l.map(e => [e.venue.id, { id: e.venue.id, n: e.venue.name, b: e.venue.area, c: e.venue.city, ok: true }])).values()]; LF = Object.fromEntries(l.map(e => [e.venue.id, e.venue.fee_bps / 100])) }).catch(e => console.warn('No se pudo leer la cartelera', e)).finally(() => { liveReady = true; ping() })
+export const places = () => [...LV, ...venues()]
+export const ven = (id: string) => places().find(v => v.id === id) || VEN[0]
+export const events = () => [...LE, ...S.extra, ...EVS].map(e => S.edit[e.id] ? { ...e, ...S.edit[e.id] } : e).sort((a, b) => at(a) - at(b))
 export const upcoming = () => events().filter(e => !S.dead[e.id] && !S.hold[e.id] && at(e) > Date.now() - 6 * 36e5)
 /* el primer evento de un recinto nuevo se revisa antes de salir a la venta */
 export const needsReview = (v: string) => S.venues.some(x => x.id === v) && !S.extra.some(e => e.v === v && !S.hold[e.id])
 export const evt = (id: string) => events().find(e => e.id === id)
-export const rate = (v: string) => S.fee[v] ?? FEE
+export const rate = (v: string) => S.fee[v] ?? LF[v] ?? FEE
 export const feeOf = (e: Ev, p: number) => Math.round(p * rate(e.v) / 100)
 export const full = (e: Ev, p: number) => p + feeOf(e, p)
 export const mine = (e: Ev, i: number) => S.orders.filter(o => !o.off && o.ev.id === e.id).flatMap(o => o.items).filter(x => x.i === i && !x.r).length
