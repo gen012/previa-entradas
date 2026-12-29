@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { rpc, type LiveEvent } from './api'
 export type Tk = { n: string; p: number; cap: number; sold: number; o?: string; after?: boolean }
 export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[]; live?: boolean }
-export type Venue = { id: string; n: string; b: string; c: string; m?: string; ok?: boolean; k?: string; who?: string; ph?: string; ig?: string; size?: string; note?: string }
+export type Venue = { id: string; n: string; b: string; c: string; a?: string; m?: string; ok?: boolean; k?: string; who?: string; ph?: string; ig?: string; size?: string; note?: string }
 export type Item = { i: number; n: string; p: number; f: number; code: string; to?: { n: string; m: string }; rs?: number; gone?: boolean; r?: boolean }
 export type Order = { id: string; ts: number; ev: Ev; vn: string; vc: string; items: Item[]; buyer: { n: string; m: string; d: string }; off?: boolean; guest?: boolean; rr?: string; promo?: string; moved?: boolean }
 export type Promo = { id: string; v: string; ev: string; code: string; pct: number; max: number; used: number }
@@ -21,7 +21,7 @@ const next = (wd: number, wk = 0) => iso(day((wd - new Date().getDay() + 7) % 7 
 const DS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], MS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const at0 = (s: string) => new Date(s + 'T12:00')
 export const fdate = (s: string) => { const d = at0(s); return `${DS[d.getDay()]} ${d.getDate()} ${MS[d.getMonth()]}` }
-export const tag = (s: string) => s === iso(day(0)) ? 'Hoy' : s === iso(day(1)) ? 'Mañana' : `${MS[at0(s).getMonth()]} ${at0(s).getDate()}`.replace(/^./, c => c.toUpperCase())
+export const tag = (s: string) => s === iso(day(0)) ? 'Hoy' : s === iso(day(1)) ? 'Mañana' : fdate(s)
 export const at = (e: { d: string; h: string }) => new Date(`${e.d}T${e.h}:00`).getTime()
 export const code = (n: number) => Array.from({ length: n }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('')
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
@@ -60,6 +60,8 @@ export const temp = (p: Partial<Temp>) => { T = { ...T, ...p }; put('sessionStor
 export const get = () => ({ ...S, ...T })
 export const reset = () => { temp({ cart: null, draft: null, ref: '' }); set(fresh()) }
 
+/* los lugares de ejemplo no existen: la dirección tampoco */
+VEN.forEach(v => { v.a = 'Calle de ejemplo 123' })
 export const venues = () => [...VEN, ...S.venues.filter(v => v.ok)]
 /* eventos reales, de la base. Se suman a los de ejemplo */
 let LV: Venue[] = [], LE: Ev[] = [], LF: Record<string, number> = {}
@@ -102,6 +104,11 @@ export const fstamp = (t: number) => { const d = new Date(t); return `${fdate(is
 export const payday = (e: Ev) => { const d = at0(e.d); let n = 3; while (n) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n-- } return iso(d) }
 /* en GitHub Pages u otro dominio propio, los links apuntan a la misma página */
 export const link = (h: string) => (import.meta.env.VITE_SITE === 'artifact' ? 'https://claude.ai/artifact/FzYLLaz5zESVNZvKyxHSs3' : location.origin + location.pathname) + '#' + h
+
+/* link para compartir: una página por evento, así WhatsApp muestra el flyer. Los eventos reales la van a tener cuando haya servidor */
+export const shareLink = (e: Ev) => import.meta.env.VITE_SITE !== 'artifact' && EVS.some(x => x.id === e.id) ? location.origin + location.pathname.replace(/[^/]*$/, '') + `e/${e.id}/` : link('evento-' + e.id)
+export const shareText = (e: Ev) => `${e.t}\n${fdate(e.d)}, ${e.h} hs, ${ven(e.v).n}, ${ven(e.v).c}\n${shareLink(e)}`
+export const mapUrl = (v: Venue) => 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: [LV.some(x => x.id === v.id) ? v.n : '', LV.some(x => x.id === v.id) ? v.a : '', v.b, v.c, 'Argentina'].filter(Boolean).join(', ') })
 
 export type Cart = NonNullable<Temp['cart']>
 export type Bill = { lines: { k: number; n: string; p: number }[]; n: number; sub: number; disc: number; pct: number; fee: number; tot: number }

@@ -42,11 +42,11 @@ export const Flyer = ({ e, className = '' }: { e: { t: string; img?: string; bg?
 
 export const Card = ({ e, className = '' }: { e: Ev; className?: string }) => {
   const v = ven(e.v), s = useStore(), on = s.fav.includes(e.id)
-  return <div className={`relative ${className}`}><A to={'evento-' + e.id} flyer className="group block overflow-hidden rounded-2xl bg-panel ring-1 ring-white/10 transition hover:ring-white/40">
-    <div className="relative overflow-hidden"><Flyer e={e} className="transition-transform duration-500 ease-out group-hover:scale-[1.04]" /><span className="absolute right-3 top-3 rounded-lg bg-black px-2.5 py-1 text-sm font-semibold">{tag(e.d)}</span></div>
-    <div className="p-3 sm:p-4"><h3 className="disp line-clamp-2 text-[15px] leading-tight max-sm:min-h-[2.5em] sm:truncate sm:text-[19px]">{e.t}</h3><p className="mt-1.5 truncate text-[15px] text-mute">{v.n}, {v.c}</p>
-      <div className="mt-3 flex items-center justify-between gap-2 text-[15px]"><span className="font-semibold">{from(e)}</span>{low(e) && <span className="text-hot">Últimas</span>}</div></div></A>
-    <button type="button" aria-pressed={on} aria-label={`Guardar ${e.t}`} onClick={() => { set({ fav: on ? s.fav.filter(x => x !== e.id) : [...s.fav, e.id] }); toast(on ? 'Quitado de guardados' : 'Guardado') }} className="absolute left-2 top-2 grid size-11 place-items-center rounded-full bg-black/60 backdrop-blur transition hover:bg-black active:scale-90"><Heart size={19} className={on ? 'fill-white' : ''} /></button></div>
+  return <div className={`relative h-full ${className}`}><A to={'evento-' + e.id} flyer className="group flex h-full flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-white/10 transition hover:ring-white/40">
+    <div className="overflow-hidden"><Flyer e={e} className="transition-transform duration-500 ease-out group-hover:scale-[1.04]" /></div>
+    <div className="flex flex-1 flex-col p-3 sm:p-4"><p className="flex items-baseline justify-between gap-2 text-[15px]"><span className="font-semibold">{tag(e.d)}</span>{low(e) && <span className="text-sm text-hot">Últimas</span>}</p><h3 className="disp mt-1.5 line-clamp-2 text-[16px] leading-tight sm:text-[19px]">{e.t}</h3><p className="mt-1.5 text-[15px] leading-snug text-mute"><span className="block truncate">{v.n}</span><span className="block truncate">{v.c}</span></p>
+      <p className="mt-auto flex min-h-11 items-end pr-9 pt-3 text-[15px] font-semibold">{from(e)}</p></div></A>
+    <button type="button" aria-pressed={on} aria-label={`Guardar ${e.t}`} onClick={() => { set({ fav: on ? s.fav.filter(x => x !== e.id) : [...s.fav, e.id] }); toast(on ? 'Quitado de guardados' : 'Guardado') }} className="absolute bottom-0.5 right-0.5 grid size-11 place-items-center rounded-full text-neutral-300 transition hover:text-white active:scale-90 sm:bottom-1.5 sm:right-1.5"><Heart size={20} className={on ? 'fill-white text-white' : ''} /></button></div>
 }
 export const copy = (h: string, m = 'Link copiado') => { const p = navigator.clipboard?.writeText(h.startsWith('#') ? link(h.slice(1)) : h); p ? p.then(() => toast(m), () => toast('No se pudo copiar')) : toast('No se pudo copiar') }
 
