@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 export type Tk = { n: string; p: number; cap: number; sold: number; o?: string; after?: boolean }
 export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[] }
-export type Venue = { id: string; n: string; b: string; c: string; m?: string; ok?: boolean }
+export type Venue = { id: string; n: string; b: string; c: string; m?: string; ok?: boolean; k?: string; who?: string; ph?: string; ig?: string; size?: string; note?: string }
 export type Item = { i: number; n: string; p: number; f: number; code: string; to?: { n: string; m: string }; rs?: number; gone?: boolean; r?: boolean }
 export type Order = { id: string; ts: number; ev: Ev; vn: string; vc: string; items: Item[]; buyer: { n: string; m: string; d: string }; off?: boolean; guest?: boolean; rr?: string; promo?: string; moved?: boolean }
 export type Promo = { id: string; v: string; ev: string; code: string; pct: number; max: number; used: number }
@@ -9,7 +9,7 @@ export type Rr = { id: string; v: string; n: string; pct: number; n0: number; g0
 export type Wait = { ev: string; i: number; m: string; ts: number }
 export type DraftTk = { n: string; p: string; cap: string; sold?: number; after?: boolean }
 export type Draft = Omit<Ev, 'id' | 'v' | 'tk' | 'line'> & { line: string; tk: DraftTk[]; edit?: string }
-type State = { extra: Ev[]; venues: Venue[]; fee: Record<string, number>; orders: Order[]; used: Record<string, number>; paused: Record<string, boolean>; own: string; edit: Record<string, Partial<Ev>>; dead: Record<string, boolean>; voided: Record<string, string>; promos: Promo[]; rrs: Rr[]; wait: Wait[]; fav: string[]; rsSold: string[] }
+type State = { extra: Ev[]; venues: Venue[]; fee: Record<string, number>; orders: Order[]; used: Record<string, number>; paused: Record<string, boolean>; own: string; edit: Record<string, Partial<Ev>>; dead: Record<string, boolean>; voided: Record<string, string>; promos: Promo[]; rrs: Rr[]; wait: Wait[]; fav: string[]; rsSold: string[]; hold: Record<string, 'rev' | 'fix'> }
 type Temp = { cart: { ev: string; q: number[]; until: number; rs?: string; promo?: string } | null; ref: string; buyer: { n: string; m: string; d: string; b?: string }; draft: Draft | null }
 
 export const money = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
@@ -49,7 +49,7 @@ const EVS: Ev[] = [
 
 const load = <T,>(s: 'localStorage' | 'sessionStorage', k: string, d: T): T => { try { return { ...d, ...JSON.parse(window[s].getItem(k) || '{}') } } catch { return d } }
 const put = (s: 'localStorage' | 'sessionStorage', k: string, v: unknown) => { try { window[s].setItem(k, JSON.stringify(v)); return true } catch { return false } }
-const fresh = (): State => ({ extra: [], venues: [], fee: {}, orders: [], used: {}, paused: {}, own: 'violeta', edit: {}, dead: {}, voided: {}, promos: [], rrs: [], wait: [], fav: [], rsSold: [] })
+const fresh = (): State => ({ extra: [], venues: [], fee: {}, orders: [], used: {}, paused: {}, own: 'violeta', edit: {}, dead: {}, voided: {}, promos: [], rrs: [], wait: [], fav: [], rsSold: [], hold: {} })
 let S: State = load('localStorage', 'previa2', fresh()), T: Temp = load('sessionStorage', 'previa2t', { cart: null, ref: '', buyer: { n: '', m: '', d: '' }, draft: null })
 let ver = 0; const subs = new Set<() => void>(), ping = () => { ver++; subs.forEach(f => f()) }
 export const useStore = () => { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => ver); return { ...S, ...T } }
@@ -61,7 +61,9 @@ export const reset = () => { temp({ cart: null, draft: null, ref: '' }); set(fre
 export const venues = () => [...VEN, ...S.venues.filter(v => v.ok)]
 export const ven = (id: string) => venues().find(v => v.id === id) || VEN[0]
 export const events = () => [...S.extra, ...EVS].map(e => S.edit[e.id] ? { ...e, ...S.edit[e.id] } : e).sort((a, b) => at(a) - at(b))
-export const upcoming = () => events().filter(e => !S.dead[e.id] && at(e) > Date.now() - 6 * 36e5)
+export const upcoming = () => events().filter(e => !S.dead[e.id] && !S.hold[e.id] && at(e) > Date.now() - 6 * 36e5)
+/* el primer evento de un recinto nuevo se revisa antes de salir a la venta */
+export const needsReview = (v: string) => S.venues.some(x => x.id === v) && !S.extra.some(e => e.v === v && !S.hold[e.id])
 export const evt = (id: string) => events().find(e => e.id === id)
 export const rate = (v: string) => S.fee[v] ?? FEE
 export const feeOf = (e: Ev, p: number) => Math.round(p * rate(e.v) / 100)
