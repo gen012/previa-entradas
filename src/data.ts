@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { flyerUrl, rpc, type LiveEvent } from './api'
-export type Tk = { n: string; p: number; cap: number; sold: number; o?: string; after?: boolean }
-export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[]; live?: boolean }
+export type Tk = { id?: string; n: string; p: number; cap: number; sold: number; o?: string; after?: boolean }
+export type Ev = { id: string; t: string; cat: string; v: string; d: string; h: string; end: string; img?: string; bg?: number; age: number; desc: string; line: string[]; tk: Tk[]; live?: boolean; selling?: boolean }
 export type Venue = { id: string; n: string; b: string; c: string; a?: string; m?: string; ok?: boolean; k?: string; who?: string; ph?: string; ig?: string; size?: string; note?: string; by?: string }
 export type Item = { i: number; n: string; p: number; f: number; code: string; to?: { n: string; m: string }; rs?: number; gone?: boolean; r?: boolean }
 export type Order = { id: string; ts: number; ev: Ev; vn: string; vc: string; items: Item[]; buyer: { n: string; m: string; d: string }; off?: boolean; guest?: boolean; rr?: string; promo?: string; moved?: boolean }
@@ -69,8 +69,8 @@ export let liveReady = false
 export const ART = (s: string) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(s)).map(x => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` } }
 /* si la fecha es en otro lugar, el evento lleva su propio lugar y se nombra a quien organiza */
 const spot = (e: LiveEvent) => e.place ? 'en-' + e.id : e.venue.id
-const fromLive = (e: LiveEvent): Ev => ({ id: e.id, t: e.title, cat: e.category, v: spot(e), ...ART(e.starts_at), end: ART(e.ends_at).h, age: e.min_age, desc: e.description, line: e.lineup, img: flyerUrl(e.flyer_url), bg: bgOf(e.id), live: true,
-  tk: e.tickets.map(t => { const l = t.state === 'agotada' ? 0 : t.few_left ?? 1000; return { n: t.name, p: t.price / 100, cap: 1000, sold: 1000 - l, o: t.note || undefined, after: t.state === 'proxima' || undefined } }) })
+const fromLive = (e: LiveEvent): Ev => ({ id: e.id, t: e.title, cat: e.category, v: spot(e), ...ART(e.starts_at), end: ART(e.ends_at).h, age: e.min_age, desc: e.description, line: e.lineup, img: flyerUrl(e.flyer_url), bg: bgOf(e.id), live: true, selling: e.selling,
+  tk: e.tickets.map(t => { const l = t.state === 'agotada' ? 0 : t.few_left ?? 1000; return { id: t.id, n: t.name, p: t.price / 100, cap: 1000, sold: 1000 - l, o: t.note || undefined, after: t.state === 'proxima' || undefined } }) })
 export const bgOf = (id: string) => parseInt(id.slice(0, 2), 16) % 6 || 0
 export const loadLive = () => rpc<LiveEvent[]>('catalog').then(l => { LE = l.filter(e => !e.paused && e.tickets.length).map(fromLive); LV = [...new Map(l.map(e => [spot(e), { id: spot(e), n: e.place || e.venue.name, b: e.place ? '' : e.venue.area, c: e.place && e.city || e.venue.city, a: (e.place ? e.address : e.venue.address) || undefined, by: e.place ? e.venue.name : undefined, ok: true }])).values()]; LF = Object.fromEntries(l.map(e => [spot(e), e.venue.fee_bps / 100])) }).catch(e => console.warn('No se pudo leer la cartelera', e)).finally(() => { liveReady = true; ping() })
 export const places = () => [...LV, ...venues()]

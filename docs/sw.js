@@ -1,5 +1,5 @@
 /* deja la página lista para abrir como app, también con mala señal. __V__ y __LISTA__ se completan al compilar */
-const V = 'nocheo-699217d6a0', LIST = ["./","./assets/archivo-latin-wdth-normal-BiZWqQLQ.woff2","./assets/index-Bcp3Awzq.css","./assets/index-CVhs69kZ.js","./assets/instrument-sans-latin-wght-normal-C3if3YWj.woff2","./assets/jsQR-CCkQCJPU.js","./icono.svg"], HOME = new URL('./', self.registration.scope).href
+const V = 'nocheo-ba402a7ed3', LIST = ["./","./assets/archivo-latin-wdth-normal-BiZWqQLQ.woff2","./assets/index-DL2zgrxD.css","./assets/index-HeLWbSup.js","./assets/instrument-sans-latin-wght-normal-C3if3YWj.woff2","./assets/jsQR-DVrVthIr.js","./icono.svg"], HOME = new URL('./', self.registration.scope).href
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(LIST)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('nocheo-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {

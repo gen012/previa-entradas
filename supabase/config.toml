@@ -1,0 +1,3 @@
+# Mercado Pago llama sin sesión: la función controla la firma y, en lo demás, la sesión contra la base
+[functions.pagos]
+verify_jwt = false
