@@ -90,6 +90,9 @@ no('otra persona no saca mi QR', as_(beto, f"select ticket_code('{T}')"), 'No en
 no('alguien ajeno no valida', as_(oth, f"select check_in('{E}','{C}')"), 'Sin permiso')
 with Pool(10) as p: rs = list(p.map(lambda _: as_(own, f"select check_in('{E}','{C}')->>'ok'")[1], range(10)))
 chk('mismo QR en 10 puertas a la vez: entra 1', rs.count('true') == 1, rs)
+T2 = q(f"select id from tickets where status='valid' and event_id='{E}' limit 1")
+no('alguien ajeno no hace ingresar desde la lista', as_(oth, f"select check_in_ticket('{E}','{T2}')"), 'Sin permiso'); yes('ingreso desde la lista', as_(own, f"select check_in_ticket('{E}','{T2}')->>'ok'"), 'true')
+yes('una sola vez', as_(own, f"select check_in_ticket('{E}','{T2}')->>'why'"), 'ya_usada'); yes('entrada de otro evento no entra', as_(own, f"select check_in_ticket('{E}','{uuid.uuid4()}')->>'why'"), 'no_existe')
 us = [user() for _ in range(40)]
 with Pool(20) as p: rs = list(p.map(lambda u: buy(u, E, (G, 1)), us))
 chk('40 personas por 8 lugares: compran 8', sum(r[0] for r in rs) == 8 and all('No quedan' in r[1] for r in rs if not r[0]), [r[1] for r in rs if not r[0]][:2])

@@ -1,6 +1,6 @@
 /* paneles reales, conectados a la base. Los de ejemplo siguen en panel.tsx y manage.tsx */
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
-import { ImagePlus, LogOut, MessageCircle, Pause, Pencil, Play, Send, Trash2 } from 'lucide-react'
+import { ImagePlus, LogOut, MessageCircle, Pause, Pencil, Play, ScanLine, Send, Trash2 } from 'lucide-react'
 import { A, Btn, Empty, Field, Flyer, cls, go, inp, toast } from './ui'
 import { Stat, sel } from './panel'
 import { ART, bgOf, day, fdate, iso, link, loadLive, money, norm, num } from './data'
@@ -15,18 +15,18 @@ const Alert = ({ children }: { children: ReactNode }) => <p role="alert" classNa
 /* lo último que trajo la base queda a mano para no parpadear entre pantallas */
 const cache = new Map<string, unknown>()
 let who = logged(); onSession(() => { if (!logged() || !who) cache.clear(); who = logged() })
-function useData<T>(fn: string, body?: object) {
+export function useData<T>(fn: string, body?: object) {
   const k = fn + JSON.stringify(body || {}), [d, setD] = useState(cache.get(k) as T | undefined), [err, setErr] = useState('')
   const load = () => my<T>(fn, body).then(x => { cache.set(k, x); setD(x); setErr('') }, e => { if (!(e instanceof NoSession)) setErr(why(e)) })
   useEffect(() => { load() }, [k]); return { d, err, load }
 }
 /* un solo envío por vez, con el error a la vista */
-function useAct() {
+export function useAct() {
   const [busy, setB] = useState(''), [err, setErr] = useState(''), on = useRef(false)
   return { busy, err, setErr, run: async (k: string, f: () => Promise<unknown>) => { if (on.current) return; on.current = true; setB(k); setErr(''); try { await f() } catch (e) { if (!(e instanceof NoSession)) setErr(why(e)) } finally { on.current = false; setB('') } } }
 }
 const H = ({ t, act }: { t: string; act?: ReactNode }) => <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 tabIndex={-1} className="break-words text-[clamp(30px,4.4vw,48px)]">{t}</h1>{act}</div>
-const Wait = ({ err, load }: { err: string; load: () => void }) => err ? <div className="grid justify-items-start gap-4"><Alert>{err}</Alert><Btn k="line" onClick={load}>Probar de nuevo</Btn></div> : <p role="status" className="py-10 text-mute">Cargando</p>
+export const Wait = ({ err, load }: { err: string; load: () => void }) => err ? <div className="grid justify-items-start gap-4"><Alert>{err}</Alert><Btn k="line" onClick={load}>Probar de nuevo</Btn></div> : <p role="status" className="py-10 text-mute">Cargando</p>
 
 function Login() {
   const [m, setM] = useState(''), [c, setC] = useState(''), [sent, setSent] = useState(''), [bad, setBad] = useState(linkErr), a = useAct()
@@ -37,11 +37,11 @@ function Login() {
     {sent ? <><p className="mb-8 mt-4 text-lg text-neutral-300">Le escribimos a <b className="break-all text-white">{sent}</b>. Tocá el link del mail en este dispositivo o, si trae un código, escribilo acá.</p><form noValidate onSubmit={enter} className="grid gap-4"><Field id="l-c" label="Código" inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={c} err={bad} onChange={e => setC(e.target.value)} />{a.err && <Alert>{a.err}</Alert>}<button disabled={!!a.busy} className={cls('main', 'lg')}>{a.busy === 'in' ? 'Ingresando' : 'Ingresar'}</button><div className="flex flex-wrap gap-2"><Btn k="soft" z="sm" disabled={!!a.busy} onClick={() => ask()}>{a.busy === 'ask' ? 'Enviando' : 'Enviar otro mail'}</Btn><Btn k="soft" z="sm" onClick={() => { setSent(''); setBad(''); a.setErr('') }}>Usar otra dirección</Btn></div></form></>
       : <><p className="mb-8 mt-4 text-lg text-neutral-300">Usá el mismo mail con el que pediste sumarte. Te llega un mail para entrar, sin contraseña.</p><form noValidate onSubmit={ask} className="grid gap-4"><Field id="l-m" label="Mail" type="email" autoComplete="email" value={m} err={bad} onChange={e => setM(e.target.value)} />{a.err && <Alert>{a.err}</Alert>}<button disabled={!!a.busy} className={cls('main', 'lg')}>{a.busy ? 'Enviando' : 'Enviarme el mail'}</button></form><p className="mt-6 text-mute">¿Todavía no trabajás con Nocheo? <A to="trabaja-con-nocheo" className="inline-block py-2 text-white underline underline-offset-4">Pedí sumarte</A></p></>}</section>
 }
-function Gate({ children }: { children: ReactNode }) { return useSyncExternalStore(onSession, logged) ? <section className="wrap py-6 md:py-10">{children}</section> : <Login /> }
+export function Gate({ children }: { children: ReactNode }) { return useSyncExternalStore(onSession, logged) ? <section className="wrap py-6 md:py-10">{children}</section> : <Login /> }
 
 /* recinto elegido, para quien tiene más de uno */
 const OWN = 'nocheo-recinto', pick = (p: MyPanel) => { let id = ''; try { id = localStorage.getItem(OWN) || '' } catch { /* */ } return p.venues.find(v => v.id === id) || p.venues[0] }
-const Bar = ({ p, cur }: { p: MyPanel; cur: string }) => <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line pb-4"><nav aria-label="Tu cuenta" className="flex gap-2">{(p.venues.length > 0 || !p.admin) && <A to="mi-panel" aria-current={cur === 'p' ? 'page' : undefined} className={cls(cur === 'p' ? 'main' : 'soft', 'sm')}>Mis eventos</A>}{p.admin && <A to="mi-administracion" aria-current={cur === 'a' ? 'page' : undefined} className={cls(cur === 'a' ? 'main' : 'soft', 'sm')}>Administración</A>}</nav><div className="flex min-w-0 items-center gap-3"><span className="truncate text-[15px] text-mute">{p.email}</span><button onClick={() => { logout(); go('inicio') }} className="flex h-11 flex-none items-center gap-2 text-[15px] text-neutral-300 hover:text-white"><LogOut size={17} />Salir</button></div></div>
+export const Bar = ({ p, cur }: { p: MyPanel; cur: string }) => <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line pb-4"><nav aria-label="Tu cuenta" className="flex gap-2">{(p.venues.length > 0 || !p.admin) && <A to="mi-panel" aria-current={cur === 'p' ? 'page' : undefined} className={cls(cur === 'p' ? 'main' : 'soft', 'sm')}>Mis eventos</A>}{p.admin && <A to="mi-administracion" aria-current={cur === 'a' ? 'page' : undefined} className={cls(cur === 'a' ? 'main' : 'soft', 'sm')}>Administración</A>}</nav><div className="flex min-w-0 items-center gap-3"><span className="truncate text-[15px] text-mute">{p.email}</span><button onClick={() => { logout(); go('inicio') }} className="flex h-11 flex-none items-center gap-2 text-[15px] text-neutral-300 hover:text-white"><LogOut size={17} />Salir</button></div></div>
 
 export const MyPanelPage = () => <Gate><Mine /></Gate>
 function Mine() {
@@ -65,7 +65,7 @@ function Address({ v, done }: { v: MyVenue; done: () => void }) {
 }
 
 export const MyEventPage = ({ id }: { id: string }) => <Gate><One id={id} /></Gate>
-const Gone = () => <><h1 tabIndex={-1} className="sr-only">Evento</h1><Empty t="Este evento ya no está" d="Volvé a tu panel para ver los demás."><A to="mi-panel" className={cls()}>Ir a mis eventos</A></Empty></>
+export const Gone = () => <><h1 tabIndex={-1} className="sr-only">Evento</h1><Empty t="Este evento ya no está" d="Volvé a tu panel para ver los demás."><A to="mi-panel" className={cls()}>Ir a mis eventos</A></Empty></>
 function One({ id }: { id: string }) {
   const { d, err, load } = useData<MyPanel>('my_panel'), a = useAct(), [sure, setSure] = useState(false)
   if (!d) return <Wait {...{ err, load }} />
@@ -73,7 +73,7 @@ function One({ id }: { id: string }) {
   const x = ART(e.starts_at), dr = e.status === 'draft' || e.status === 'changes', live = e.status === 'published' || e.status === 'paused', open = !past(e) && e.status !== 'cancelled'
   const act = (k: string, fn: string, body: object, m: string) => a.run(k, async () => { const r = await my<string>(fn, { event: id, ...body }); await load(); loadLive(); setSure(false); toast(fn === 'submit_event' ? r === 'review' ? 'Enviado a revisión' : 'Evento publicado' : m) })
   return <><Bar p={d} cur="p" /><H t={e.title} /><div className="grid gap-4"><div className="flex flex-wrap items-center gap-4"><div className="w-20"><Pic e={e} className={`rounded-xl ${e.status === 'cancelled' ? 'grayscale' : ''}`} /></div><div className="mr-auto min-w-0"><p className="font-semibold">{fdate(x.d)}, {x.h} hs</p><p className="text-mute">{e.place || v.name}</p><p className={ST[e.status][1]}>{ST[e.status][0]}</p></div>
-    {open && <div className="flex flex-wrap gap-2">{dr && <Btn z="sm" disabled={!!a.busy} onClick={() => act('s', 'submit_event', {}, '')}><Send size={16} />{v.needs_review ? 'Enviar a revisión' : 'Publicar evento'}</Btn>}<A to={'mi-editar-' + id} className={cls('line', 'sm')}><Pencil size={16} />Editar</A>{live && <><Btn k="soft" z="sm" disabled={!!a.busy} onClick={() => act('p', 'pause_event', { pause: e.status === 'published' }, e.status === 'published' ? 'Venta en pausa' : 'Venta reanudada')}>{e.status === 'published' ? <><Pause size={16} />Pausar venta</> : <><Play size={16} />Reanudar venta</>}</Btn>{e.status === 'published' && <A to={'evento-' + id} className={cls('soft', 'sm')}>Ver en la cartelera</A>}</>}</div>}</div>
+    {!open && live && +new Date(e.ends_at) + 6 * 36e5 > Date.now() && <A to={'mi-puerta-' + id} className={cls('main', 'sm')}><ScanLine size={16} />Control en puerta</A>}{open && <div className="flex flex-wrap gap-2">{dr && <Btn z="sm" disabled={!!a.busy} onClick={() => act('s', 'submit_event', {}, '')}><Send size={16} />{v.needs_review ? 'Enviar a revisión' : 'Publicar evento'}</Btn>}<A to={'mi-editar-' + id} className={cls('line', 'sm')}><Pencil size={16} />Editar</A>{live && <><A to={'mi-puerta-' + id} className={cls('soft', 'sm')}><ScanLine size={16} />Control en puerta</A><Btn k="soft" z="sm" disabled={!!a.busy} onClick={() => act('p', 'pause_event', { pause: e.status === 'published' }, e.status === 'published' ? 'Venta en pausa' : 'Venta reanudada')}>{e.status === 'published' ? <><Pause size={16} />Pausar venta</> : <><Play size={16} />Reanudar venta</>}</Btn>{e.status === 'published' && <A to={'evento-' + id} className={cls('soft', 'sm')}>Ver en la cartelera</A>}</>}</div>}</div>
     {a.err && <Alert>{a.err}</Alert>}{e.status === 'review' && <p className="rounded-xl bg-raise px-4 py-3">Estamos revisando tu primer evento. Cuando se apruebe, aparece solo en la cartelera.</p>}{e.status === 'changes' && <p className="break-words rounded-xl bg-raise px-4 py-3"><b>Qué hay que cambiar:</b> {e.review_note}</p>}{dr && !e.address && !v.address && <p className="rounded-xl bg-raise px-4 py-3">{v.kind === 'productora' ? 'Antes de enviarlo, editalo y completá el lugar y la dirección.' : <>Antes de enviarlo, <A to="mi-panel" className="underline underline-offset-4">cargá la dirección de tu lugar</A>.</>}</p>}
     <div className="grid grid-cols-2 gap-3"><Stat big l="Vendido, sin el cargo por servicio" v={$(sum(e, 'gross'))} /><div className="max-lg:col-span-2"><Stat l="Entradas emitidas" v={`${num(sum(e, 'sold'))} de ${num(sum(e, 'capacity'))}`} /></div></div>
     <div className={box}><h2 className="mb-2 text-lg">Entradas</h2><Tiers e={e} /></div>{!dr && e.status !== 'review' && <Buyers id={id} />}
