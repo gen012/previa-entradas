@@ -1,4 +1,4 @@
-# Previa
+# Nocheo
 
 Prototipo de una ticketera con varios recintos. Los eventos, las ventas y los pagos son de ejemplo: no se cobra nada y los datos quedan en el navegador de cada persona.
 
